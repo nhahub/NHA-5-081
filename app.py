@@ -243,7 +243,7 @@ def get_cached_sqlite(account_name: str, account_key: str):
 
 
 @st.cache_resource(show_spinner="Preparing care screening tool...")
-def get_cached_ml():
+def get_cached_ml_v2():
     hf_repo = get_secret("huggingface", "repo_id", "HF_REPO_ID")
     hf_tok = get_secret("huggingface", "hf_token", "HF_TOKEN")
     return load_ml_artifacts(hf_repo_id=hf_repo, hf_token=hf_tok)
@@ -577,7 +577,7 @@ elif section == "Treatment Accessibility":
 # PAGE 3: CARE & RISK SCREENING (USER-FRIENDLY ML + AI ASSISTANT)
 # =====================================================================
 elif section == "Care & Risk Screening":
-    ml_artifacts = get_cached_ml()
+    ml_artifacts = get_cached_ml_v2()
     bundle = ml_artifacts["bundle"]
 
     secret_gemini = get_secret("ai", "gemini_api_key", "GEMINI_API_KEY")
@@ -598,7 +598,6 @@ elif section == "Care & Risk Screening":
     pt1, pt2 = st.tabs(["Interactive Intake Screener", "What Shapes Risk Overall?"])
 
     with pt1:
-        @fragment
         def render_predictor():
             defaults = {
                 "p_age": 7, "p_sex": 1, "p_reg": 3,
