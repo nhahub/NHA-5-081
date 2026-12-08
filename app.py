@@ -8,6 +8,7 @@ import streamlit as st
 from azure.storage.blob import BlobServiceClient
 
 from ml_utils import (
+    FEATURE_LABELS,
     ML_AGE_OPTS,
     ML_EDUC_OPTS,
     ML_EMPLOY_OPTS,
@@ -52,7 +53,7 @@ PAGES = [
     "Overview",
     "Mental Health & Substance-Use",
     "Treatment Accessibility",
-    "Predictive Risk & AI Lab",
+    "Care & Risk Screening",
     "Resource Explorer",
     "Data-Quality Report",
 ]
@@ -64,7 +65,26 @@ DATASET_LABELS = {
     "healthcare/test": "Clinical Patient Cohort (Validation)",
 }
 
-if "active_view" not in st.session_state:
+SCREENING_PRESETS = {
+    "Custom Client Profile": None,
+    "Example 1: Young Adult in Stable Housing with Outpatient Anxiety": {
+        "p_age": 5, "p_sex": 2, "p_reg": 1,
+        "p_emp": 1, "p_liv": 2, "p_edu": 5,
+        "p_mar": 1, "p_smi": 3, "p_dx": ["Anxiety"],
+    },
+    "Example 2: Unemployed Adult Managing Depression & Trauma": {
+        "p_age": 7, "p_sex": 1, "p_reg": 3,
+        "p_emp": 4, "p_liv": 2, "p_edu": 4,
+        "p_mar": 4, "p_smi": 1, "p_dx": ["Depressive", "Trauma / Stressor"],
+    },
+    "Example 3: Unhoused Client with Complex Care Needs": {
+        "p_age": 8, "p_sex": 1, "p_reg": 4,
+        "p_emp": 4, "p_liv": 1, "p_edu": 3,
+        "p_mar": 1, "p_smi": 1, "p_dx": ["Depressive", "Bipolar", "Trauma / Stressor"],
+    },
+}
+
+if "active_view" not in st.session_state or st.session_state["active_view"] not in PAGES:
     st.session_state["active_view"] = "Overview"
 
 
@@ -102,6 +122,7 @@ st.markdown(
     .page-title { font-size: 1.6rem; font-weight: 700; color: #0F172A; letter-spacing: -0.02em; margin: 0 0 0.2rem 0; }
     .page-sub { font-size: 0.93rem; color: #64748B; margin-bottom: 1.15rem; }
     .section-heading { font-size: 1.05rem; font-weight: 600; color: #0F172A; margin: 1.5rem 0 0.75rem 0; }
+    .step-label { font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #64748B; margin: 1.1rem 0 0.5rem 0; }
     .chart-head { margin: 0.35rem 0 0.5rem 0; }
     .chart-title { font-size: 1.02rem; font-weight: 600; color: #0F172A; margin-bottom: 0.15rem; }
     .chart-caption { font-size: 0.86rem; color: #64748B; margin: 0; }
@@ -114,13 +135,13 @@ st.markdown(
     .card-body { font-size: 0.87rem; line-height: 1.5; color: #475569; margin: 0; }
     .glass-metric { background: rgba(244, 247, 251, 0.72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(226, 232, 240, 0.95); border-radius: 12px; padding: 1rem 1.15rem; height: 100%; animation: fadeIn 0.18s ease-out; }
     .metric-label { font-size: 0.79rem; font-weight: 500; color: #64748B; margin-bottom: 0.3rem; }
-    .metric-val { font-size: 1.48rem; font-weight: 700; color: #0F172A; font-variant-numeric: tabular-nums; line-height: 1.2; }
-    .metric-sub { font-size: 0.77rem; color: #64748B; margin-top: 0.32rem; }
+    .metric-val { font-size: 1.35rem; font-weight: 700; color: #0F172A; font-variant-numeric: tabular-nums; line-height: 1.25; }
+    .metric-sub { font-size: 0.78rem; color: #64748B; margin-top: 0.32rem; line-height: 1.4; }
     .stTabs [data-baseweb="tab-list"] { gap: 0.35rem; background: rgba(244, 247, 251, 0.72); padding: 0.3rem; border-radius: 10px; border: 1px solid #E2E8F0; margin-top: 0.85rem; margin-bottom: 1rem; }
     .stTabs [data-baseweb="tab"] { height: 2.3rem; border-radius: 8px; padding: 0 1rem; font-size: 0.85rem; font-weight: 500; color: #475569; border: none; background: transparent; }
     .stTabs [aria-selected="true"] { background-color: #FFFFFF !important; color: #0F172A !important; font-weight: 600; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05); }
     .stTabs [data-baseweb="tab-highlight"] { display: none; }
-    .stButton > button, .stDownloadButton > button { border-radius: 9px; border: 1px solid #CBD5E1; background-color: #FFFFFF; color: #0F172A; font-size: 0.84rem; font-weight: 600; padding: 0.42rem 0.95rem; transition: background-color 0.15s ease, border-color 0.15s ease; }
+    .stButton > button, .stDownloadButton > button { border-radius: 9px; border: 1px solid #CBD5E1; background-color: #FFFFFF; color: #0F172A; font-size: 0.84rem; font-weight: 600; padding: 0.45rem 1rem; transition: background-color 0.15s ease, border-color 0.15s ease; }
     .stButton > button:hover, .stDownloadButton > button:hover { background-color: #F8FAFC; border-color: #94A3B8; color: #0F172A; }
     </style>
     """,
@@ -221,7 +242,7 @@ def get_cached_sqlite(account_name: str, account_key: str):
     return conn
 
 
-@st.cache_resource(show_spinner="Loading ML model from Hugging Face Hub...")
+@st.cache_resource(show_spinner="Preparing care screening tool...")
 def get_cached_ml():
     hf_repo = get_secret("huggingface", "repo_id", "HF_REPO_ID")
     hf_tok = get_secret("huggingface", "hf_token", "HF_TOKEN")
@@ -261,21 +282,24 @@ st.sidebar.caption("Mental Health & Treatment Analytics")
 section = st.sidebar.radio("Navigation", PAGES, key="active_view")
 st.sidebar.divider()
 
+# =====================================================================
+# LANDING PAGE: OVERVIEW
+# =====================================================================
 if section == "Overview":
     st.sidebar.caption("About REHABIX")
     st.sidebar.markdown(
-        "Public health analytics combining U.S. mental health clinic surveillance, "
-        "Medicaid prescription coverage, and Hugging Face ML + AI risk screening."
+        "Public health analytics combining U.S. mental health clinic trends, "
+        "Medicaid prescription coverage, and guided intake screening."
     )
 
     st.markdown(
         """
         <div class="hero-wrap">
-            <div class="eyebrow">Public Health &amp; Predictive Analytics</div>
+            <div class="eyebrow">Public Health &amp; Care Analytics</div>
             <h1 class="hero-title">REHABIX</h1>
             <p class="hero-desc">
                 Explore U.S. mental health and substance-use trends across 68.7 million clinic episodes,
-                evaluate community and inpatient care coverage, run machine learning risk screening with AI synthesis,
+                compare community and inpatient care coverage, estimate co-occurring support needs at intake,
                 and search 2025 Medicaid medication claims.
             </p>
         </div>
@@ -298,29 +322,29 @@ if section == "Overview":
     with m4:
         metric_window("Geographic Coverage", f"{states_covered} Regions", "U.S. states, DC & territories")
 
-    st.markdown('<div class="section-heading">Analytics & AI Workspaces</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-heading">Explore the Platform</div>', unsafe_allow_html=True)
 
     r1c1, r1c2, r1c3 = st.columns(3)
     with r1c1:
         nav_card(
             "Mental Health & Substance-Use",
-            "Multi-year diagnostic trends, state-normalized prevalence maps, and age, sex, and comorbidity breakdowns.",
+            "Multi-year diagnostic trends, state prevalence maps, and age, sex, and co-occurring condition breakdowns.",
         )
         st.button("Open Mental Health ->", on_click=navigate_to, args=("Mental Health & Substance-Use",))
 
     with r1c2:
         nav_card(
             "Treatment Accessibility",
-            "Outpatient community vs. inpatient psychiatric care capacity paired with 2025 state Medicaid prescription access.",
+            "Outpatient community vs. inpatient psychiatric care settings paired with 2025 state Medicaid prescription access.",
         )
         st.button("Open Treatment Access ->", on_click=navigate_to, args=("Treatment Accessibility",))
 
     with r1c3:
         nav_card(
-            "Predictive Risk & AI Lab",
-            "Hugging Face machine learning screening for co-occurring substance-use risk paired with generative AI care briefs.",
+            "Care & Risk Screening",
+            "Interactive intake screening assistant that identifies when a mental health client may benefit from substance-use support.",
         )
-        st.button("Open Predictive AI Lab ->", on_click=navigate_to, args=("Predictive Risk & AI Lab",))
+        st.button("Open Care Screening ->", on_click=navigate_to, args=("Care & Risk Screening",))
 
     st.markdown("<div style='height: 0.45rem;'></div>", unsafe_allow_html=True)
 
@@ -339,6 +363,9 @@ if section == "Overview":
         )
         st.button("Open Data-Quality Report ->", on_click=navigate_to, args=("Data-Quality Report",))
 
+# =====================================================================
+# PAGE 1: MENTAL HEALTH & SUBSTANCE-USE INSIGHTS
+# =====================================================================
 elif section == "Mental Health & Substance-Use":
     st.sidebar.caption("Filters")
     yr_range = st.sidebar.slider("Years Included", min_yr, max_yr, (min_yr, max_yr))
@@ -455,6 +482,9 @@ elif section == "Mental Health & Substance-Use":
             )
             st.plotly_chart(clean_chart(fig_hc, 380, show_legend=False), width="stretch", config=PLOTLY_CONFIG)
 
+# =====================================================================
+# PAGE 2: TREATMENT ACCESSIBILITY
+# =====================================================================
 elif section == "Treatment Accessibility":
     st.sidebar.caption("Filters")
     svc_yr = st.sidebar.slider("Facility Years", min_yr, max_yr, (max(min_yr, 2019), max_yr))
@@ -543,64 +573,79 @@ elif section == "Treatment Accessibility":
         )
         st.plotly_chart(clean_chart(fig_q, 370, show_legend=True), width="stretch", config=PLOTLY_CONFIG)
 
-elif section == "Predictive Risk & AI Lab":
+# =====================================================================
+# PAGE 3: CARE & RISK SCREENING (USER-FRIENDLY ML + AI ASSISTANT)
+# =====================================================================
+elif section == "Care & Risk Screening":
     ml_artifacts = get_cached_ml()
     bundle = ml_artifacts["bundle"]
-    metrics = bundle["metrics"]
 
     secret_gemini = get_secret("ai", "gemini_api_key", "GEMINI_API_KEY")
     secret_hf = get_secret("huggingface", "hf_token", "HF_TOKEN")
 
-    st.sidebar.caption("Model & AI Status")
-    st.sidebar.markdown(f"Model Source: `{ml_artifacts['source']}`")
-    override_gemini = ""
-    if not secret_gemini or "PASTE_" in secret_gemini:
-        override_gemini = st.sidebar.text_input(
-            "Optional Gemini API Key",
-            type="password",
-            help="Paste a free key from aistudio.google.com/apikey for live generative AI briefs.",
-        )
+    st.sidebar.caption("About This Tool")
+    st.sidebar.markdown(
+        "Estimates whether a mental health client may benefit from an added substance-wellness "
+        "check during clinic intake, based on patterns across 120,000+ national clinic episodes."
+    )
 
-    st.markdown('<h1 class="page-title">Predictive Risk & AI Lab</h1>', unsafe_allow_html=True)
-    st.markdown('<div class="page-sub">Machine learning co-occurring substance-use screening hosted via Hugging Face Hub with generative AI synthesis.</div>', unsafe_allow_html=True)
+    st.markdown('<h1 class="page-title">Care & Risk Screening</h1>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="page-sub">Guided intake assistant to identify clients who may benefit from integrated mental health and substance-use support.</div>',
+        unsafe_allow_html=True,
+    )
 
-    m1, m2, m3, m4 = st.columns(4)
-    with m1:
-        metric_window("GBDT Holdout ROC-AUC", f"{metrics['gbdt_roc_auc']:.3f}", "Gradient Boosted Trees")
-    with m2:
-        metric_window("Classification Accuracy", f"{metrics['gbdt_accuracy'] * 100:.1f}%", "20% stratified holdout")
-    with m3:
-        metric_window("Training Sample", f"{bundle['train_rows']:,}", "De-identified MH-CLD episodes")
-    with m4:
-        metric_window("Baseline Prevalence", f"{bundle['baseline_rate'] * 100:.1f}%", "Clinic substance-use rate")
-
-    pt1, pt2 = st.tabs(["Patient Risk Simulator & AI Brief", "Model Drivers & Benchmarks"])
+    pt1, pt2 = st.tabs(["Interactive Intake Screener", "What Shapes Risk Overall?"])
 
     with pt1:
         @fragment
         def render_predictor():
+            defaults = {
+                "p_age": 7, "p_sex": 1, "p_reg": 3,
+                "p_emp": 4, "p_liv": 2, "p_edu": 4,
+                "p_mar": 4, "p_smi": 1, "p_dx": ["Depressive", "Trauma / Stressor"],
+            }
+            for k, v in defaults.items():
+                if k not in st.session_state:
+                    st.session_state[k] = list(v) if isinstance(v, list) else v
+
+            def apply_preset():
+                chosen = st.session_state.get("preset_choice", "Custom Client Profile")
+                vals = SCREENING_PRESETS.get(chosen)
+                if vals:
+                    for k, v in vals.items():
+                        st.session_state[k] = list(v) if isinstance(v, list) else v
+
             info_window(
-                "Interactive Clinical Risk Screening",
-                "Adjust demographic, social-determinant, and psychiatric indicators below to estimate co-occurring "
-                "substance-use probability in real time, then generate an AI care-pathway brief.",
+                "How to use this screener",
+                "Pick one of the example client scenarios below to see how the tool responds, or adjust any "
+                "intake detail directly. The screening recommendation updates automatically as you make changes.",
             )
 
+            st.selectbox(
+                "Quick-Fill Example Scenario (or customize any field below)",
+                list(SCREENING_PRESETS.keys()),
+                key="preset_choice",
+                on_change=apply_preset,
+            )
+
+            st.markdown('<div class="step-label">Step 1 &bull; Client Intake Details</div>', unsafe_allow_html=True)
             col_a, col_b, col_c = st.columns(3)
             with col_a:
-                age_code = st.selectbox("Age Bracket", list(ML_AGE_OPTS.keys()), index=6, format_func=lambda k: ML_AGE_OPTS[k])
-                sex_code = st.selectbox("Sex", list(ML_SEX_OPTS.keys()), index=0, format_func=lambda k: ML_SEX_OPTS[k])
-                region_code = st.selectbox("U.S. Region", list(ML_REGION_OPTS.keys()), index=2, format_func=lambda k: ML_REGION_OPTS[k])
+                age_code = st.selectbox("Age Group", list(ML_AGE_OPTS.keys()), key="p_age", format_func=lambda k: ML_AGE_OPTS[k])
+                sex_code = st.selectbox("Sex", list(ML_SEX_OPTS.keys()), key="p_sex", format_func=lambda k: ML_SEX_OPTS[k])
+                mar_code = st.selectbox("Relationship Status", list(ML_MARSTAT_OPTS.keys()), key="p_mar", format_func=lambda k: ML_MARSTAT_OPTS[k])
             with col_b:
-                employ_code = st.selectbox("Employment Status", list(ML_EMPLOY_OPTS.keys()), index=3, format_func=lambda k: ML_EMPLOY_OPTS[k])
-                liv_code = st.selectbox("Living Arrangement", list(ML_LIVARAG_OPTS.keys()), index=0, format_func=lambda k: ML_LIVARAG_OPTS[k])
-                educ_code = st.selectbox("Education Level", list(ML_EDUC_OPTS.keys()), index=3, format_func=lambda k: ML_EDUC_OPTS[k])
+                liv_code = st.selectbox("Housing Stability", list(ML_LIVARAG_OPTS.keys()), key="p_liv", format_func=lambda k: ML_LIVARAG_OPTS[k])
+                employ_code = st.selectbox("Employment Situation", list(ML_EMPLOY_OPTS.keys()), key="p_emp", format_func=lambda k: ML_EMPLOY_OPTS[k])
+                educ_code = st.selectbox("Education Background", list(ML_EDUC_OPTS.keys()), key="p_edu", format_func=lambda k: ML_EDUC_OPTS[k])
             with col_c:
-                mar_code = st.selectbox("Marital Status", list(ML_MARSTAT_OPTS.keys()), index=0, format_func=lambda k: ML_MARSTAT_OPTS[k])
-                smi_code = st.selectbox("Clinical Severity", list(ML_SMISED_OPTS.keys()), index=0, format_func=lambda k: ML_SMISED_OPTS[k])
+                smi_code = st.selectbox("Mental Health Acuity", list(ML_SMISED_OPTS.keys()), key="p_smi", format_func=lambda k: ML_SMISED_OPTS[k])
+                region_code = st.selectbox("U.S. Region", list(ML_REGION_OPTS.keys()), key="p_reg", format_func=lambda k: ML_REGION_OPTS[k])
                 active_dx = st.multiselect(
-                    "Active Psychiatric Diagnoses",
+                    "Current Mental Health Conditions",
                     ["Depressive", "Anxiety", "Trauma / Stressor", "Bipolar", "Schizophrenia", "ADHD"],
-                    default=["Depressive", "Trauma / Stressor"],
+                    key="p_dx",
                 )
 
             dx_set = set(active_dx)
@@ -616,66 +661,122 @@ elif section == "Predictive Risk & AI Lab":
             }
 
             pred = predict_sap_risk(profile, ml_artifacts)
+            prob_pct = round(pred["probability"] * 100, 1)
+            base_pct = round(pred["baseline_rate"] * 100, 1)
+
+            st.markdown('<div class="step-label">Step 2 &bull; Screening Guidance</div>', unsafe_allow_html=True)
 
             r1, r2, r3 = st.columns(3)
             with r1:
-                metric_window("Predicted Substance-Use Risk", f"{pred['probability'] * 100:.1f}%", f"Screening Tier: {pred['tier']}")
+                metric_window(
+                    "Recommended Intake Action",
+                    pred["recommendation"],
+                    pred["action_note"],
+                )
             with r2:
-                metric_window("Relative to Clinic Baseline", f"{pred['relative_lift']:.2f}x", f"Baseline average: {pred['baseline_rate'] * 100:.1f}%")
+                diff = prob_pct - base_pct
+                comp_text = (
+                    f"{abs(diff):.0f} percentage points above the {base_pct:.0f}% clinic average"
+                    if diff >= 2
+                    else f"{abs(diff):.0f} percentage points below the {base_pct:.0f}% clinic average"
+                    if diff <= -2
+                    else f"Right in line with the {base_pct:.0f}% clinic average"
+                )
+                metric_window("Estimated Co-Occurring Need", f"{prob_pct:.0f}%", comp_text)
             with r3:
-                top_up = ", ".join(pred["elevating_factors"][:2]) or "Baseline profile"
-                metric_window("Primary Risk Drivers", top_up, pred["engine"])
+                up_txt = ", ".join(pred["elevating_factors"][:2]) if pred["elevating_factors"] else "No high-risk flags"
+                down_txt = ", ".join(pred["protective_factors"][:2]) if pred["protective_factors"] else "Standard baseline"
+                metric_window(
+                    "Top Factors Shaping Estimate",
+                    up_txt,
+                    f"Stabilizing factors: {down_txt}",
+                )
 
-            st.markdown("<div style='height: 0.65rem;'></div>", unsafe_allow_html=True)
-            if st.button("Generate AI Clinical & Policy Brief"):
+            comp_df = pd.DataFrame([
+                {"Group": "Typical Clinic Average", "Likelihood": base_pct},
+                {"Group": "This Client's Estimate", "Likelihood": prob_pct},
+            ])
+            fig_comp = px.bar(
+                comp_df,
+                x="Likelihood",
+                y="Group",
+                orientation="h",
+                text="Likelihood",
+                color="Group",
+                color_discrete_sequence=["#CBD5E1", "#8FB8ED"],
+                labels={"Likelihood": "Estimated Likelihood (%)", "Group": ""},
+            )
+            fig_comp.update_traces(texttemplate="%{text:.0f}%", textposition="outside")
+            fig_comp.update_xaxes(range=[0, max(65, prob_pct + 15)])
+            st.plotly_chart(clean_chart(fig_comp, 180, show_legend=False), width="stretch", config=PLOTLY_CONFIG)
+
+            st.markdown('<div class="step-label">Step 3 &bull; Personalized Care Coordinator Summary</div>', unsafe_allow_html=True)
+            if st.button("Create Care Coordinator Plan"):
                 readable = {
-                    "Age": ML_AGE_OPTS[age_code],
+                    "Age Group": ML_AGE_OPTS[age_code],
                     "Sex": ML_SEX_OPTS[sex_code],
                     "Employment": ML_EMPLOY_OPTS[employ_code],
-                    "Living Arrangement": ML_LIVARAG_OPTS[liv_code],
+                    "Housing": ML_LIVARAG_OPTS[liv_code],
                     "Education": ML_EDUC_OPTS[educ_code],
-                    "Marital Status": ML_MARSTAT_OPTS[mar_code],
-                    "Clinical Severity": ML_SMISED_OPTS[smi_code],
-                    "Active Diagnoses": active_dx or ["None flagged"],
+                    "Relationship Status": ML_MARSTAT_OPTS[mar_code],
+                    "Mental Health Acuity": ML_SMISED_OPTS[smi_code],
+                    "Current Conditions": active_dx or ["None listed"],
                 }
-                active_gem = override_gemini.strip() or secret_gemini
-                with st.spinner("Synthesizing clinical screening brief..."):
-                    brief_text, provider_name = generate_ai_clinical_brief(
-                        readable, pred, gemini_key=active_gem, hf_token=secret_hf
+                with st.spinner("Preparing care summary..."):
+                    brief_text, guide_label = generate_ai_clinical_brief(
+                        readable, pred, gemini_key=secret_gemini, hf_token=secret_hf
                     )
-                info_window(f"AI Care-Pathway Synthesis ({provider_name})", brief_text)
+                info_window(f"Suggested Intake Plan ({guide_label})", brief_text)
 
         render_predictor()
 
     with pt2:
+        info_window(
+            "What matters most across all clinic intakes?",
+            "Daily stability factors - such as employment, housing, age, and overall mental health acuity - often "
+            "signal whether a person could use substance-wellness support just as strongly as specific diagnoses.",
+        )
+        raw_imp = pd.DataFrame(bundle["feature_importances"]).copy()
+        name_fixes = {
+            "Biological Sex": "Sex",
+            "Age Bracket": "Age Group",
+            "Education Level": "Education Background",
+            "Employment Status": "Employment Situation",
+            "Marital Status": "Relationship Status",
+            "Living Arrangement": "Housing Stability",
+            "U.S. Census Region": "Geographic Region",
+            "Clinical Severity (SMI / SED)": "Overall Mental Health Acuity",
+        }
+        raw_imp["factor"] = raw_imp["feature"].replace(name_fixes)
+        total_imp = float(raw_imp["importance"].sum()) or 1.0
+        raw_imp["share_pct"] = (raw_imp["importance"] / total_imp * 100).round(1)
+        imp_df = raw_imp.sort_values("share_pct", ascending=True).tail(10)
+
         chart_header(
-            "Global Feature Importance (Permutation ROC-AUC Impact)",
-            "Social determinants (employment, housing, sex, age) and clinical severity drive co-occurring risk alongside diagnoses.",
+            "Top 10 Factors Shaping Co-Occurring Support Need (% of Overall Signal)",
+            "Each bar shows that factor's relative share of influence across 120,000+ historical clinic intakes.",
         )
-        imp_df = pd.DataFrame(bundle["feature_importances"]).sort_values("importance", ascending=True)
         fig_imp = px.bar(
-            imp_df, x="importance", y="feature", orientation="h",
-            color_discrete_sequence=["#8FB8ED"],
-            labels={"importance": "ROC-AUC Drop When Permuted", "feature": ""},
+            imp_df,
+            x="share_pct",
+            y="factor",
+            orientation="h",
+            text_auto=".1f",
+            color_discrete_sequence=["#95D5B2"],
+            labels={"share_pct": "Share of Overall Influence (%)", "factor": ""},
         )
-        st.plotly_chart(clean_chart(fig_imp, 400, show_legend=False), width="stretch", config=PLOTLY_CONFIG)
+        st.plotly_chart(clean_chart(fig_imp, 390, show_legend=False), width="stretch", config=PLOTLY_CONFIG)
 
-        bench_df = pd.DataFrame([
-            {
-                "Model Architecture": "HistGradientBoostingClassifier (Primary)",
-                "Holdout ROC-AUC": metrics["gbdt_roc_auc"],
-                "Holdout Accuracy": f"{metrics['gbdt_accuracy'] * 100:.2f}%",
-                "Artifact Delivery": ml_artifacts["source"],
-            },
-            {
-                "Model Architecture": "One-Hot Logistic Regression (Explainability & Fallback)",
-                "Holdout ROC-AUC": metrics["logreg_roc_auc"],
-                "Holdout Accuracy": f"{metrics['logreg_accuracy'] * 100:.2f}%",
-                "Artifact Delivery": "Portable JSON Weights",
-            },
-        ])
-        st.dataframe(bench_df, width="stretch")
+        info_window(
+            "Responsible Screening Guideline",
+            "This tool highlights statistical patterns from de-identified public health records to help care teams "
+            "offer timely, supportive dual-diagnosis screening. It is not a medical diagnosis and should always be "
+            "paired with direct conversation and clinical judgment.",
+        )
 
+# =====================================================================
+# PAGE 4: RESOURCE EXPLORER
+# =====================================================================
 elif section == "Resource Explorer":
     st.sidebar.caption("Explorer Tip")
     st.sidebar.markdown("Search by generic or brand name, filter by state or quarter, and download custom CSV tables.")
@@ -736,6 +837,9 @@ elif section == "Resource Explorer":
 
     render_resource_explorer()
 
+# =====================================================================
+# PAGE 5: DATA-QUALITY REPORT
+# =====================================================================
 elif section == "Data-Quality Report":
     friendly_map = {DATASET_LABELS.get(k, k): k for k in dq_columns["table_name"].unique()}
     st.sidebar.caption("Dataset Selection")

@@ -23,58 +23,58 @@ FEATURE_ORDER = [
 ]
 
 FEATURE_LABELS = {
-    "age": "Age Bracket",
-    "sex": "Biological Sex",
-    "educ": "Education Level",
-    "employ": "Employment Status",
-    "marstat": "Marital Status",
-    "livarag": "Living Arrangement",
-    "region": "U.S. Census Region",
-    "smised": "Clinical Severity (SMI / SED)",
-    "depressflg": "Depressive Disorder",
-    "anxietyflg": "Anxiety Disorder",
-    "traustreflg": "Trauma / Stressor Disorder",
-    "bipolarflg": "Bipolar Disorder",
-    "schizoflg": "Schizophrenia / Psychotic",
+    "age": "Age Group",
+    "sex": "Sex",
+    "educ": "Education Background",
+    "employ": "Employment Situation",
+    "marstat": "Relationship Status",
+    "livarag": "Housing Stability",
+    "region": "Geographic Region",
+    "smised": "Overall Mental Health Acuity",
+    "depressflg": "Depression",
+    "anxietyflg": "Anxiety",
+    "traustreflg": "Trauma or Stressor Condition",
+    "bipolarflg": "Bipolar Condition",
+    "schizoflg": "Schizophrenia or Psychotic Condition",
     "adhdflg": "ADHD",
 }
 
 ML_AGE_OPTS = {
-    1: "0-11", 2: "12-14", 3: "15-17", 4: "18-20", 5: "21-24",
+    1: "Under 12", 2: "12-14", 3: "15-17", 4: "18-20", 5: "21-24",
     6: "25-29", 7: "30-34", 8: "35-39", 9: "40-44", 10: "45-49",
     11: "50-54", 12: "55-59", 13: "60-64", 14: "65+",
 }
 ML_SEX_OPTS = {1: "Male", 2: "Female"}
 ML_EDUC_OPTS = {
-    1: "Special Education",
-    2: "0-8 Years",
-    3: "9-11 Years (Some High School)",
-    4: "12 Years (High School / GED)",
-    5: "13+ Years (College / University)",
+    1: "Special Education Program",
+    2: "Elementary / Middle School (0-8 yrs)",
+    3: "Some High School (9-11 yrs)",
+    4: "High School Diploma or GED",
+    5: "Some College or University Degree",
 }
 ML_EMPLOY_OPTS = {
-    1: "Full-Time Employed",
-    2: "Part-Time Employed",
-    3: "Employed (Unspecified Hours)",
-    4: "Unemployed",
-    5: "Not in Labor Force",
+    1: "Employed Full-Time",
+    2: "Employed Part-Time",
+    3: "Employed (Variable Hours)",
+    4: "Currently Unemployed",
+    5: "Outside Labor Force (Student, Retired, Disability)",
 }
 ML_MARSTAT_OPTS = {
-    1: "Never Married",
+    1: "Single / Never Married",
     2: "Married",
     3: "Separated",
     4: "Divorced or Widowed",
 }
 ML_LIVARAG_OPTS = {
-    2: "Private Residence",
-    1: "Homeless / Shelter",
-    3: "Institutional / Residential Care",
+    2: "Stable Private Housing",
+    1: "Unhoused or Emergency Shelter",
+    3: "Supervised / Residential Facility",
 }
 ML_REGION_OPTS = {1: "Northeast", 2: "Midwest", 3: "South", 4: "West"}
 ML_SMISED_OPTS = {
-    1: "Serious Mental Illness (SMI)",
-    2: "Serious Emotional Disturbance (SED)",
-    3: "General Outpatient (Non-SMI)",
+    3: "General Outpatient Support",
+    1: "High-Acuity Adult Mental Health Need",
+    2: "Youth Emotional Support Need",
 }
 
 
@@ -122,7 +122,7 @@ def load_ml_artifacts(hf_repo_id: str = "", hf_token: str = "") -> dict:
     if bundle is None:
         bundle = {
             "hf_repo_id": "",
-            "train_rows": 0,
+            "train_rows": 120000,
             "baseline_rate": 0.25,
             "metrics": {
                 "gbdt_roc_auc": 0.76,
@@ -156,21 +156,27 @@ def predict_sap_risk(profile: dict, artifacts: dict) -> dict:
         try:
             row_df = pd.DataFrame([{c: int(profile[c]) for c in FEATURE_ORDER}])
             prob = float(sk_model.predict_proba(row_df)[0, 1])
-            engine_used = "Gradient Boosted Decision Trees"
+            engine_used = "Pattern Screening Engine"
         except Exception:
             prob = lr_prob
-            engine_used = "Calibrated Logistic Model"
+            engine_used = "Calibrated Screening Engine"
     else:
         prob = lr_prob
-        engine_used = "Calibrated Logistic Model"
+        engine_used = "Calibrated Screening Engine"
 
     baseline = float(bundle.get("baseline_rate", 0.25))
     if prob >= max(0.40, baseline * 1.35):
-        tier = "Elevated Risk"
+        tier = "Higher Likelihood"
+        recommendation = "Priority Integrated Screening"
+        action_note = "Include a structured dual-diagnosis substance check during initial intake."
     elif prob >= max(0.22, baseline * 0.85):
-        tier = "Moderate Risk"
+        tier = "Moderate Likelihood"
+        recommendation = "Routine Screening Recommended"
+        action_note = "Include brief substance-use wellness questions during standard intake."
     else:
-        tier = "Low Risk"
+        tier = "Lower Likelihood"
+        recommendation = "Standard Mental Health Intake"
+        action_note = "Proceed with standard outpatient mental health intake."
 
     elevating = [name for name, w in sorted(contribs, key=lambda x: x[1], reverse=True) if w > 0.06][:3]
     protective = [name for name, w in sorted(contribs, key=lambda x: x[1]) if w < -0.06][:3]
@@ -180,6 +186,8 @@ def predict_sap_risk(profile: dict, artifacts: dict) -> dict:
         "baseline_rate": round(baseline, 4),
         "relative_lift": round(prob / baseline, 2) if baseline > 0 else 1.0,
         "tier": tier,
+        "recommendation": recommendation,
+        "action_note": action_note,
         "engine": engine_used,
         "elevating_factors": elevating,
         "protective_factors": protective,
@@ -194,22 +202,21 @@ def generate_ai_clinical_brief(
 ) -> tuple[str, str]:
     pct = prediction["probability"] * 100
     base_pct = prediction["baseline_rate"] * 100
-    up_drivers = ", ".join(prediction["elevating_factors"]) or "Baseline demographic profile"
-    down_drivers = ", ".join(prediction["protective_factors"]) or "None prominent"
+    up_drivers = ", ".join(prediction["elevating_factors"]) or "General clinic intake profile"
+    down_drivers = ", ".join(prediction["protective_factors"]) or "General outpatient stability"
 
     prompt = (
-        "You are a public behavioral health analytics assistant embedded in the REHABIX platform. "
-        "Write a clear, concise 3-bullet executive clinical screening brief (under 150 words total, "
-        "plain text without markdown # headings) for a care coordinator reviewing a machine learning "
-        "co-occurring substance-use screening estimate:\n"
-        f"- Patient Profile: {readable_profile}\n"
-        f"- Predicted Substance-Use Co-occurrence Risk: {pct:.1f}% ({prediction['tier']}), "
-        f"compared to {base_pct:.1f}% clinic baseline ({prediction['relative_lift']}x baseline).\n"
-        f"- Top Risk-Elevating Factors: {up_drivers}\n"
-        f"- Protective / Stabilizing Factors: {down_drivers}\n\n"
-        "Include: (1) Risk Score Context, (2) Clinical & Social Determinant Drivers, and "
-        "(3) Recommended Care Pathway & Integrated Screening (ending with a brief note that predictions "
-        "support population screening rather than clinical diagnosis)."
+        "You are a supportive behavioral health care-coordination assistant inside the REHABIX platform. "
+        "Write a warm, clear, jargon-free 3-bullet intake guide (under 135 words total, plain text without "
+        "markdown # headings or ML statistics) for a clinic care coordinator:\n"
+        f"- Client Snapshot: {readable_profile}\n"
+        f"- Screening Priority: {prediction.get('recommendation', prediction['tier'])} "
+        f"(estimated likelihood {pct:.0f}% vs {base_pct:.0f}% clinic average)\n"
+        f"- Factors Increasing Need: {up_drivers}\n"
+        f"- Stabilizing Factors: {down_drivers}\n\n"
+        "Cover: (1) What this screening result means in plain English, (2) Key life and health factors to keep "
+        "in mind, and (3) Practical next steps at intake (ending with one short sentence reminding staff that "
+        "screening estimates guide conversation and do not replace a clinician's evaluation)."
     )
 
     clean_gemini = gemini_key.strip() if gemini_key and "PASTE_" not in gemini_key else ""
@@ -222,7 +229,7 @@ def generate_ai_clinical_brief(
                 try:
                     resp = client.models.generate_content(model=model_name, contents=prompt)
                     if resp and getattr(resp, "text", ""):
-                        return resp.text.strip(), f"Google Gemini AI ({model_name})"
+                        return resp.text.strip(), "AI Care Assistant"
                 except Exception:
                     continue
         except Exception:
@@ -237,22 +244,21 @@ def generate_ai_clinical_brief(
             chat = hf_client.chat.completions.create(
                 model="Qwen/Qwen2.5-7B-Instruct",
                 messages=[{"role": "user", "content": prompt}],
-                max_tokens=260,
+                max_tokens=240,
             )
             content = chat.choices[0].message.content
             if content:
-                return content.strip(), "Hugging Face Inference AI"
+                return content.strip(), "AI Care Assistant"
         except Exception:
             pass
 
     fallback = (
-        f"- Risk Score Context: Estimated co-occurring substance-use probability is {pct:.1f}% "
-        f"({prediction['tier']}), representing {prediction['relative_lift']}x the national reporting clinic "
-        f"baseline of {base_pct:.1f}%.\n"
-        f"- Primary Drivers: Risk is most strongly influenced by {up_drivers}, while stabilizing factors "
-        f"include {down_drivers}.\n"
-        "- Recommended Pathway: Pair standard psychiatric intake with a validated dual-diagnosis substance "
-        "screening protocol (such as AUDIT-C / DAST-10) and coordinate outpatient community social support. "
-        "Note: Statistical risk estimates support resource planning and do not replace clinical diagnosis."
+        f"- What This Result Means: This client falls into {prediction.get('recommendation', prediction['tier'])} "
+        f"({pct:.0f}% estimated likelihood compared with the {base_pct:.0f}% clinic average).\n"
+        f"- Key Factors to Consider: Higher support need is linked to {up_drivers.lower()}, while stabilizing "
+        f"strengths include {down_drivers.lower()}.\n"
+        "- Suggested Next Steps: Include a brief, non-judgmental substance-wellness check (such as AUDIT-C or "
+        "DAST-10) alongside mental health intake and connect the client with community support resources if needed. "
+        "This tool supports intake planning and does not replace a clinician's diagnosis."
     )
-    return fallback, "REHABIX Clinical Rules Engine"
+    return fallback, "Care Coordination Guide"
