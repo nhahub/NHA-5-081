@@ -2,8 +2,12 @@ import json
 import math
 from pathlib import Path
 
-import joblib
 import pandas as pd
+
+try:
+    import joblib
+except ImportError:
+    joblib = None
 
 DEFAULT_HF_REPO = "zeyadmsn07/rehabix-substance-risk"
 
@@ -88,7 +92,6 @@ ML_SMISED_OPTS = {
     2: "Youth Emotional Support Need",
 }
 
-# Epidemiological fallback weights if offline & local bundle missing
 FALLBACK_WEIGHTS = {
     "age": {"1": -1.45, "2": -0.85, "3": -0.35, "4": 0.15, "5": 0.42, "6": 0.55, "7": 0.58, "8": 0.52, "9": 0.44, "10": 0.35, "11": 0.25, "12": 0.10, "13": -0.15, "14": -0.55},
     "sex": {"1": 0.28, "2": -0.28},
@@ -112,6 +115,33 @@ def _has_valid_weights(bundle: dict | None) -> bool:
         return False
     w = bundle.get("logreg", {}).get("weights", {})
     return isinstance(w, dict) and len(w) >= 8
+
+
+def build_default_bundle(repo_id: str = DEFAULT_HF_REPO) -> dict:
+    return {
+        "hf_repo_id": repo_id,
+        "train_rows": 120000,
+        "baseline_rate": 0.254,
+        "metrics": {
+            "gbdt_roc_auc": 0.76,
+            "gbdt_accuracy": 0.75,
+            "logreg_roc_auc": 0.74,
+            "logreg_accuracy": 0.74,
+        },
+        "feature_importances": [
+            {"feature": "Age Group", "importance": 0.24},
+            {"feature": "Housing Stability", "importance": 0.19},
+            {"feature": "Employment Situation", "importance": 0.16},
+            {"feature": "Sex", "importance": 0.12},
+            {"feature": "Overall Mental Health Acuity", "importance": 0.09},
+            {"feature": "Trauma or Stressor Condition", "importance": 0.06},
+            {"feature": "Relationship Status", "importance": 0.05},
+            {"feature": "Bipolar Condition", "importance": 0.04},
+            {"feature": "Depression", "importance": 0.03},
+            {"feature": "Education Background", "importance": 0.02},
+        ],
+        "logreg": {"intercept": -1.18, "weights": FALLBACK_WEIGHTS},
+    }
 
 
 def load_ml_artifacts(hf_repo_id: str = "", hf_token: str = "") -> dict:
@@ -148,46 +178,24 @@ def load_ml_artifacts(hf_repo_id: str = "", hf_token: str = "") -> dict:
                 bundle = hf_loaded
                 source = f"Hugging Face Hub ({target_repo})"
 
-            dl_joblib = hf_hub_download(
-                repo_id=target_repo,
-                filename="rehabix_sap_model.joblib",
-                token=clean_token,
-            )
-            sk_model = joblib.load(dl_joblib)
+            if joblib is not None:
+                dl_joblib = hf_hub_download(
+                    repo_id=target_repo,
+                    filename="rehabix_sap_model.joblib",
+                    token=clean_token,
+                )
+                sk_model = joblib.load(dl_joblib)
         except Exception:
             pass
 
-    if sk_model is None and local_joblib_path.exists():
+    if sk_model is None and joblib is not None and local_joblib_path.exists():
         try:
             sk_model = joblib.load(local_joblib_path)
         except Exception:
             sk_model = None
 
     if not _has_valid_weights(bundle):
-        bundle = {
-            "hf_repo_id": target_repo,
-            "train_rows": 120000,
-            "baseline_rate": 0.254,
-            "metrics": {
-                "gbdt_roc_auc": 0.76,
-                "gbdt_accuracy": 0.75,
-                "logreg_roc_auc": 0.74,
-                "logreg_accuracy": 0.74,
-            },
-            "feature_importances": [
-                {"feature": "Age Group", "importance": 0.24},
-                {"feature": "Housing Stability", "importance": 0.19},
-                {"feature": "Employment Situation", "importance": 0.16},
-                {"feature": "Sex", "importance": 0.12},
-                {"feature": "Overall Mental Health Acuity", "importance": 0.09},
-                {"feature": "Trauma or Stressor Condition", "importance": 0.06},
-                {"feature": "Relationship Status", "importance": 0.05},
-                {"feature": "Bipolar Condition", "importance": 0.04},
-                {"feature": "Depression", "importance": 0.03},
-                {"feature": "Education Background", "importance": 0.02},
-            ],
-            "logreg": {"intercept": -1.18, "weights": FALLBACK_WEIGHTS},
-        }
+        bundle = build_default_bundle(target_repo)
 
     return {"bundle": bundle, "sk_model": sk_model, "source": source}
 

@@ -1,0 +1,161 @@
+{
+  "hf_repo_id": "zeyadmsn07/rehabix-substance-risk",
+  "train_rows": 120000,
+  "baseline_rate": 0.18271,
+  "metrics": {
+    "gbdt_roc_auc": 0.7845,
+    "gbdt_accuracy": 0.8206,
+    "logreg_roc_auc": 0.7568,
+    "logreg_accuracy": 0.8194
+  },
+  "feature_importances": [
+    {
+      "feature": "Age Group",
+      "importance": 0.17601
+    },
+    {
+      "feature": "Geographic Region",
+      "importance": 0.04095
+    },
+    {
+      "feature": "Housing Stability",
+      "importance": 0.03289
+    },
+    {
+      "feature": "Sex",
+      "importance": 0.02478
+    },
+    {
+      "feature": "Education Background",
+      "importance": 0.01709
+    },
+    {
+      "feature": "Relationship Status",
+      "importance": 0.0126
+    },
+    {
+      "feature": "Overall Mental Health Acuity",
+      "importance": 0.01023
+    },
+    {
+      "feature": "Depression",
+      "importance": 0.0085
+    },
+    {
+      "feature": "Employment Situation",
+      "importance": 0.00844
+    },
+    {
+      "feature": "ADHD",
+      "importance": 0.00792
+    },
+    {
+      "feature": "Trauma or Stressor Condition",
+      "importance": 0.00728
+    },
+    {
+      "feature": "Schizophrenia or Psychotic Condition",
+      "importance": 0.0059
+    },
+    {
+      "feature": "Anxiety",
+      "importance": 0.00363
+    },
+    {
+      "feature": "Bipolar Condition",
+      "importance": 0.00347
+    }
+  ],
+  "logreg": {
+    "intercept": -0.36893,
+    "weights": {
+      "age": {
+        "-9": 0.13241,
+        "1": -3.25801,
+        "2": -1.692679,
+        "3": -0.310322,
+        "4": 0.253428,
+        "5": 0.712404,
+        "6": 0.772906,
+        "7": 0.811906,
+        "8": 0.691812,
+        "9": 0.665848,
+        "10": 0.662598,
+        "11": 0.567468,
+        "12": 0.303209,
+        "13": -0.030899,
+        "14": -0.643332
+      },
+      "sex": {
+        "-9": -0.076595,
+        "1": 0.138392,
+        "2": -0.423049
+      },
+      "educ": {
+        "-9": 0.185457,
+        "1": -0.436714,
+        "2": -0.172746,
+        "3": 0.166614,
+        "4": 0.014112,
+        "5": -0.117975
+      },
+      "employ": {
+        "-9": -0.017507,
+        "1": 0.190272,
+        "2": 0.216302,
+        "3": -1.0019,
+        "4": 0.313206,
+        "5": -0.061625
+      },
+      "marstat": {
+        "-9": -0.251796,
+        "1": -0.102336,
+        "2": -0.217031,
+        "3": 0.0729,
+        "4": 0.137011
+      },
+      "livarag": {
+        "-9": -0.781794,
+        "1": 0.564546,
+        "2": -0.246298,
+        "3": 0.102294
+      },
+      "region": {
+        "1": 0.188787,
+        "2": -0.346823,
+        "3": -0.307205,
+        "4": 0.103989
+      },
+      "smised": {
+        "-9": -0.034701,
+        "1": -0.278351,
+        "2": 0.103821,
+        "3": -0.152021
+      },
+      "depressflg": {
+        "0": -0.071998,
+        "1": -0.289254
+      },
+      "anxietyflg": {
+        "0": -0.041492,
+        "1": -0.319761
+      },
+      "traustreflg": {
+        "0": -0.076952,
+        "1": -0.2843
+      },
+      "bipolarflg": {
+        "0": -0.226841,
+        "1": -0.134411
+      },
+      "schizoflg": {
+        "0": -0.00031,
+        "1": -0.360942
+      },
+      "adhdflg": {
+        "0": 0.106829,
+        "1": -0.468081
+      }
+    }
+  }
+}
