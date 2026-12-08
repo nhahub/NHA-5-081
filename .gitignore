@@ -3,3 +3,6 @@ venv/
 __pycache__/
 
 schema_report.txt
+_posit_bundle/
+rsconnect-python/
+deploy.zip

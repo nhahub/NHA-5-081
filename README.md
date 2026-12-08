@@ -19,3 +19,7 @@ End-to-end Azure Data Engineering & Analytics application built for DEPI.
     account_key = "<YOUR_AZURE_STORAGE_KEY>"
 
 3. Run the dashboard: streamlit run app.py
+
+## Live Deployed Application
+- **Production Web App:** https://zeyadmsn-rehabix-analytics.share.connect.posit.cloud/
+- **Hugging Face ML Model:** https://huggingface.co/zeyadmsn07/rehabix-substance-risk

@@ -3,3 +3,7 @@ plotly
 pandas
 pyarrow
 azure-storage-blob
+scikit-learn
+joblib
+huggingface_hub
+google-genai
