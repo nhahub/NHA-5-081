@@ -16,14 +16,29 @@ from utils import (
 )
 
 st.set_page_config(
-    page_title="REHABIX | Mental Health & Treatment Guide",
+    page_title="REHABIX | Behavioral Health & Medicaid Analytics",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
 fragment = getattr(st, "fragment", lambda f: f)
 
-# Soft, low-saturation pastel palette
+PAGES = [
+    "Overview",
+    "Population Insights",
+    "Treatment & Utilization",
+    "Formulary & SQL Workbench",
+    "Data Governance",
+]
+
+if "active_view" not in st.session_state:
+    st.session_state["active_view"] = "Overview"
+
+
+def navigate_to(target: str):
+    st.session_state["active_view"] = target
+
+
 PASTELS = [
     "#8FB8ED",  # pastel blue
     "#95D5B2",  # pastel mint
@@ -55,29 +70,66 @@ st.markdown(
     .block-container {
         padding-top: 2rem;
         padding-bottom: 3rem;
-        max-width: 1180px;
+        max-width: 1220px;
     }
 
-    @keyframes subtleFade {
-        from { opacity: 0; }
-        to { opacity: 1; }
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(4px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Hero & Workspace Headers */
+    .hero-wrap {
+        padding: 0.25rem 0 1.35rem 0;
+        border-bottom: 1px solid #E2E8F0;
+        margin-bottom: 1.5rem;
+        animation: fadeIn 0.22s ease-out;
+    }
+    .eyebrow {
+        font-size: 0.74rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #64748B;
+        margin-bottom: 0.35rem;
+    }
+    .hero-title {
+        font-size: 2rem;
+        font-weight: 700;
+        color: #0F172A;
+        letter-spacing: -0.025em;
+        line-height: 1.15;
+        margin: 0 0 0.45rem 0;
+    }
+    .hero-desc {
+        font-size: 0.98rem;
+        color: #475569;
+        max-width: 760px;
+        line-height: 1.55;
+        margin: 0;
     }
 
     .page-title {
-        font-size: 1.65rem;
+        font-size: 1.6rem;
         font-weight: 700;
         color: #0F172A;
         letter-spacing: -0.02em;
-        margin: 0 0 0.25rem 0;
+        margin: 0 0 0.2rem 0;
     }
     .page-sub {
-        font-size: 0.95rem;
+        font-size: 0.92rem;
         color: #64748B;
-        margin-bottom: 1.25rem;
+        margin-bottom: 1.2rem;
+    }
+    .section-heading {
+        font-size: 1.05rem;
+        font-weight: 600;
+        color: #0F172A;
+        margin: 1.5rem 0 0.75rem 0;
     }
 
-    /* Single-color semi-glass material for all info & metric blocks */
-    .glass-window {
+    /* Uniform single-color semi-glass blocks (no colored border accents) */
+    .glass-panel {
         background: rgba(244, 247, 251, 0.72);
         backdrop-filter: blur(14px);
         -webkit-backdrop-filter: blur(14px);
@@ -85,17 +137,41 @@ st.markdown(
         border-radius: 12px;
         padding: 1.1rem 1.25rem;
         margin-bottom: 1rem;
-        animation: subtleFade 0.18s ease-out;
+        animation: fadeIn 0.2s ease-out;
     }
-    .glass-title {
-        font-size: 0.88rem;
+    .glass-card {
+        background: rgba(244, 247, 251, 0.72);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border: 1px solid rgba(226, 232, 240, 0.95);
+        border-radius: 12px;
+        padding: 1.25rem 1.35rem;
+        margin-bottom: 0.6rem;
+        min-height: 132px;
+        transition: transform 0.18s ease, box-shadow 0.18s ease;
+        animation: fadeIn 0.22s ease-out;
+    }
+    .glass-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+    }
+    .card-tag {
+        font-size: 0.72rem;
         font-weight: 600;
-        color: #0F172A;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #64748B;
         margin-bottom: 0.3rem;
     }
-    .glass-text {
-        font-size: 0.9rem;
-        line-height: 1.55;
+    .card-title {
+        font-size: 1.05rem;
+        font-weight: 600;
+        color: #0F172A;
+        margin-bottom: 0.35rem;
+    }
+    .card-body {
+        font-size: 0.88rem;
+        line-height: 1.5;
         color: #475569;
         margin: 0;
     }
@@ -108,42 +184,56 @@ st.markdown(
         border-radius: 12px;
         padding: 1rem 1.15rem;
         height: 100%;
-        animation: subtleFade 0.18s ease-out;
+        animation: fadeIn 0.2s ease-out;
     }
     .metric-label {
-        font-size: 0.8rem;
+        font-size: 0.78rem;
         font-weight: 500;
         color: #64748B;
-        margin-bottom: 0.35rem;
+        margin-bottom: 0.3rem;
     }
     .metric-val {
-        font-size: 1.5rem;
+        font-size: 1.48rem;
         font-weight: 700;
         color: #0F172A;
         font-variant-numeric: tabular-nums;
         line-height: 1.2;
     }
     .metric-sub {
-        font-size: 0.78rem;
+        font-size: 0.77rem;
         color: #64748B;
-        margin-top: 0.35rem;
+        margin-top: 0.32rem;
     }
 
-    /* Clean tabs without clutter */
+    .summary-strip {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        font-size: 0.86rem;
+        color: #475569;
+    }
+    .summary-strong {
+        font-weight: 600;
+        color: #0F172A;
+    }
+
+    /* Clean tabs */
     .stTabs [data-baseweb="tab-list"] {
         gap: 0.35rem;
         background: rgba(244, 247, 251, 0.72);
         padding: 0.3rem;
         border-radius: 10px;
         border: 1px solid #E2E8F0;
-        margin-top: 0.75rem;
+        margin-top: 0.9rem;
         margin-bottom: 1rem;
     }
     .stTabs [data-baseweb="tab"] {
-        height: 2.35rem;
+        height: 2.3rem;
         border-radius: 8px;
         padding: 0 1rem;
-        font-size: 0.86rem;
+        font-size: 0.85rem;
         font-weight: 500;
         color: #475569;
         border: none;
@@ -158,24 +248,29 @@ st.markdown(
     .stTabs [data-baseweb="tab-highlight"] {
         display: none;
     }
+
+    /* Buttons */
+    .stButton > button, .stDownloadButton > button {
+        border-radius: 9px;
+        border: 1px solid #CBD5E1;
+        background-color: #FFFFFF;
+        color: #0F172A;
+        font-size: 0.84rem;
+        font-weight: 600;
+        padding: 0.42rem 0.95rem;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .stButton > button:hover, .stDownloadButton > button:hover {
+        background-color: #F8FAFC;
+        border-color: #94A3B8;
+        color: #0F172A;
+    }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
 PLOTLY_CONFIG = {"displayModeBar": False}
-
-
-def info_window(title: str, body: str):
-    st.markdown(
-        f"""
-        <div class="glass-window">
-            <div class="glass-title">{html.escape(title)}</div>
-            <p class="glass-text">{html.escape(body)}</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
 
 
 def metric_window(label: str, value: str, helper: str):
@@ -185,6 +280,33 @@ def metric_window(label: str, value: str, helper: str):
             <div class="metric-label">{html.escape(label)}</div>
             <div class="metric-val">{html.escape(value)}</div>
             <div class="metric-sub">{html.escape(helper)}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def summary_bar(left_label: str, left_val: str, right_text: str):
+    st.markdown(
+        f"""
+        <div class="glass-panel">
+            <div class="summary-strip">
+                <div><span class="summary-strong">{html.escape(left_label)}:</span> {html.escape(left_val)}</div>
+                <div>{html.escape(right_text)}</div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def workspace_card(tag: str, title: str, desc: str):
+    st.markdown(
+        f"""
+        <div class="glass-card">
+            <div class="card-tag">{html.escape(tag)}</div>
+            <div class="card-title">{html.escape(title)}</div>
+            <p class="card-body">{html.escape(desc)}</p>
         </div>
         """,
         unsafe_allow_html=True,
@@ -220,7 +342,7 @@ def clean_map(fig, height: int = 420):
     return fig
 
 
-@st.cache_data(ttl=3600, show_spinner="Loading summary data...")
+@st.cache_data(ttl=3600, show_spinner="Syncing Azure Gold layer...")
 def load_gold_data():
     account_name = st.secrets["azure"]["account_name"]
     account_key = st.secrets["azure"]["account_key"]
@@ -264,7 +386,7 @@ def get_cached_sqlite():
 try:
     data = load_gold_data()
 except Exception as exc:
-    st.error(f"Unable to connect to Azure Storage: {exc}")
+    st.error(f"Unable to connect to Azure Data Lake Storage: {exc}")
     st.stop()
 
 mh_state = data["mh_state"]
@@ -279,49 +401,121 @@ valid_years = sorted([int(y) for y in mh_state["year"].unique() if int(y) > 0])
 min_yr, max_yr = (valid_years[0], valid_years[-1]) if valid_years else (2013, 2023)
 
 # =====================================================================
-# LEVEL 1 NAVIGATION (SIDEBAR PROGRAM MENU)
+# SIDEBAR NAVIGATION
 # =====================================================================
 st.sidebar.markdown("### REHABIX")
-st.sidebar.caption("Interactive Guide to U.S. Mental Health & Treatment Data")
+st.sidebar.caption("Behavioral Health & Medicaid Analytics")
 
-section = st.sidebar.radio(
-    "Program Modules",
-    [
-        "1. Mental Health Overview",
-        "2. Care & Medication Access",
-        "3. Medication & SQL Lab",
-        "4. Data Quality & Privacy",
-    ],
-)
-
+section = st.sidebar.radio("Workspace", PAGES, key="active_view")
 st.sidebar.divider()
 
 # =====================================================================
-# MODULE 1: MENTAL HEALTH OVERVIEW
+# LANDING PAGE: OVERVIEW (DEFAULT FIRST VIEW)
 # =====================================================================
-if section == "1. Mental Health Overview":
-    st.sidebar.caption("Section Controls")
-    yr_range = st.sidebar.slider("Years Included", min_yr, max_yr, (min_yr, max_yr))
+if section == "Overview":
+    st.sidebar.caption("Platform Summary")
+    st.sidebar.markdown(
+        "Storage: `dlmentalhealth2026fc`\n\n"
+        "Architecture: `Bronze -> Silver -> Gold`\n\n"
+        "Coverage: `2013-2025 U.S. Public Health`"
+    )
+
+    st.markdown(
+        """
+        <div class="hero-wrap">
+            <div class="eyebrow">Healthcare Data Platform &bull; Azure Lakehouse</div>
+            <h1 class="hero-title">REHABIX Analytics</h1>
+            <p class="hero-desc">
+                Unified behavioral health intelligence across 68.7M SAMHSA clinical episodes,
+                2025 CMS Medicaid drug utilization claims, and multi-condition patient cohorts.
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    all_episodes = int(mh_state["clients"].sum())
+    all_rx = int(drug_state["prescriptions"].sum())
+    all_spend = float(drug_state["total_reimbursed"].sum())
+    states_covered = int(mh_state[mh_state["state_code"] != "OTHER"]["state_code"].nunique())
+
+    m1, m2, m3, m4 = st.columns(4)
+    with m1:
+        metric_window("MH-CLD Client Episodes", f"{all_episodes:,}", f"SAMHSA {min_yr}-{max_yr} surveillance")
+    with m2:
+        metric_window("2025 Medicaid Claims", f"{all_rx:,}", "Dispensed SDUD prescriptions")
+    with m3:
+        metric_window("Medicaid Rx Volume", f"${all_spend / 1e9:.2f}B", "2025 FFSU & Managed Care spend")
+    with m4:
+        metric_window("Jurisdictions Tracked", f"{states_covered}", "U.S. states, DC & territories")
+
+    st.markdown('<div class="section-heading">Analytics Workspaces</div>', unsafe_allow_html=True)
+
+    r1c1, r1c2 = st.columns(2)
+    with r1c1:
+        workspace_card(
+            "Epidemiology & Cohorts",
+            "Population Insights",
+            "Longitudinal disorder trajectories (2013-2023), state-normalized prevalence maps, "
+            "age-sex stratification, and clinical patient comorbidity.",
+        )
+        st.button("Open Population Insights ->", on_click=navigate_to, args=("Population Insights",))
+
+    with r1c2:
+        workspace_card(
+            "Care Delivery & Claims",
+            "Treatment & Utilization",
+            "Outpatient community vs. inpatient psychiatric capacity paired with 2025 state Medicaid "
+            "prescription volume and FFSU/MCOU reimbursement splits.",
+        )
+        st.button("Open Treatment & Utilization ->", on_click=navigate_to, args=("Treatment & Utilization",))
+
+    st.markdown("<div style='height: 0.5rem;'></div>", unsafe_allow_html=True)
+
+    r2c1, r2c2 = st.columns(2)
+    with r2c1:
+        workspace_card(
+            "Self-Service BI",
+            "Formulary & SQL Workbench",
+            "Indexed lookup across 475K+ state Medicaid drug records with CSV export and an "
+            "in-memory read-only SQL console over curated Gold tables.",
+        )
+        st.button("Open Formulary & SQL Workbench ->", on_click=navigate_to, args=("Formulary & SQL Workbench",))
+
+    with r2c2:
+        workspace_card(
+            "Pipeline Reliability",
+            "Data Governance",
+            "Automated Silver Delta Lake schema inventory, column-level missingness profiling, "
+            "composite key uniqueness checks, and CMS privacy suppression audits.",
+        )
+        st.button("Open Data Governance ->", on_click=navigate_to, args=("Data Governance",))
+
+    st.markdown('<div class="section-heading">Lakehouse Pipeline Summary</div>', unsafe_allow_html=True)
+    summary_bar(
+        "Medallion Flow",
+        "Azure Storage (Bronze) -> Databricks Delta Lake (Silver, 69.2M rows) -> Aggregated Parquet (Gold)",
+        "Low-latency BI serving with automated GitHub Actions CI checks",
+    )
+
+# =====================================================================
+# WORKSPACE 1: POPULATION INSIGHTS
+# =====================================================================
+elif section == "Population Insights":
+    st.sidebar.caption("Filters")
+    yr_range = st.sidebar.slider("Reporting Window", min_yr, max_yr, (min_yr, max_yr))
     regions = sorted([r for r in mh_state["region_name"].unique() if r != "Unknown"])
-    sel_regions = st.sidebar.multiselect("U.S. Regions", regions, default=regions)
+    sel_regions = st.sidebar.multiselect("Census Regions", regions, default=regions)
     sel_disorder = st.sidebar.selectbox(
-        "Condition to Highlight",
+        "Primary Indicator",
         options=list(DISORDER_COLS.keys()),
         format_func=lambda k: DISORDER_COLS[k],
     )
 
-    st.markdown('<h1 class="page-title">1. Mental Health Overview</h1>', unsafe_allow_html=True)
+    st.markdown('<h1 class="page-title">Population Insights</h1>', unsafe_allow_html=True)
     st.markdown(
-        '<div class="page-sub">Understanding who seeks mental health support and how diagnoses shift over time.</div>',
+        '<div class="page-sub">Diagnostic prevalence, geographic distribution, and demographic stratification (SAMHSA MH-CLD & Clinical Cohort).</div>',
         unsafe_allow_html=True,
-    )
-
-    info_window(
-        "What this module covers",
-        "Every year, public mental health clinics across the United States report de-identified client records "
-        "(68.7 million episodes between 2013 and 2023). Use the tabs below to explore one question at a time: "
-        "how conditions changed year by year, how states compare, which age groups are affected most, and how often "
-        "multiple conditions appear together.",
     )
 
     f_mh = mh_state[
@@ -331,7 +525,7 @@ if section == "1. Mental Health Overview":
     ]
 
     if f_mh.empty:
-        st.info("Choose at least one region in the sidebar to view results.")
+        st.info("Select at least one Census region in the sidebar.")
     else:
         total_clients = int(f_mh["clients"].sum())
         total_sap = int(f_mh["sap_yes"].sum())
@@ -340,28 +534,29 @@ if section == "1. Mental Health Overview":
 
         c1, c2, c3, c4 = st.columns(4)
         with c1:
-            metric_window("Reported Client Episodes", f"{total_clients:,}", f"From {yr_range[0]} to {yr_range[1]}")
+            metric_window("Client Episodes", f"{total_clients:,}", f"Window: {yr_range[0]}-{yr_range[1]}")
         with c2:
             pct_sap = (total_sap / total_clients * 100) if total_clients else 0
-            metric_window("With Substance-Use Issue", f"{total_sap:,}", f"{pct_sap:.1f}% of all episodes")
+            metric_window("Substance-Use Flagged", f"{total_sap:,}", f"{pct_sap:.1f}% co-occurring share")
         with c3:
             pct_smi = (total_smi / total_clients * 100) if total_clients else 0
-            metric_window("Serious Mental Illness", f"{total_smi:,}", f"{pct_smi:.1f}% of all episodes")
+            metric_window("Serious Mental Illness", f"{total_smi:,}", f"{pct_smi:.1f}% of episodes")
         with c4:
             pct_foc = (focus_cases / total_clients * 100) if total_clients else 0
-            metric_window(DISORDER_COLS[sel_disorder], f"{focus_cases:,}", f"{pct_foc:.1f}% of all episodes")
+            metric_window(DISORDER_COLS[sel_disorder], f"{focus_cases:,}", f"{pct_foc:.1f}% prevalence rate")
 
         t1, t2, t3, t4 = st.tabs(
-            ["Yearly Trends", "State Comparison Map", "Age & Sex Breakdown", "Overlapping Conditions"]
+            ["Longitudinal Trends", "Geographic Prevalence", "Age & Sex Stratification", "Cohort Comorbidity"]
         )
 
         with t1:
-            info_window(
-                "How to read Yearly Trends",
-                "Each line tracks how many clinic episodes recorded a given diagnosis in that calendar year. "
-                "Click any condition name in the top-right legend to hide or isolate lines.",
-            )
             yearly = f_mh.groupby("year", as_index=False)[list(DISORDER_COLS.keys())].sum()
+            peak_row = yearly.sort_values(sel_disorder, ascending=False).iloc[0]
+            summary_bar(
+                f"Peak {DISORDER_COLS[sel_disorder]} Volume",
+                f"{int(peak_row[sel_disorder]):,} episodes in {int(peak_row['year'])}",
+                "Source: SAMHSA MH-CLD Silver/Gold Pipeline",
+            )
             yearly_melt = yearly.melt(id_vars="year", var_name="Condition", value_name="Episodes")
             yearly_melt["Condition"] = yearly_melt["Condition"].map(DISORDER_COLS)
             fig_trend = px.line(
@@ -371,23 +566,25 @@ if section == "1. Mental Health Overview":
                 color="Condition",
                 markers=True,
                 color_discrete_sequence=PASTELS,
-                title="Reported Diagnoses per Year",
+                title="Annual Diagnostic Volume Across Reporting Facilities",
             )
             fig_trend.update_traces(line=dict(width=2.3))
             st.plotly_chart(clean_chart(fig_trend), width="stretch", config=PLOTLY_CONFIG)
 
         with t2:
-            info_window(
-                "How to read the State Map",
-                f"This map shows the percentage of clinic episodes in each state that involved "
-                f"{DISORDER_COLS[sel_disorder]}. Using percentages lets you compare small and large states fairly.",
-            )
             valid_postal = set(US_50_DC.values())
             st_agg = f_mh[f_mh["state_code"].isin(valid_postal)].groupby("state_code", as_index=False).agg(
                 clients=("clients", "sum"),
                 cases=(sel_disorder, "sum"),
             )
             st_agg["share_pct"] = (st_agg["cases"] / st_agg["clients"] * 100).round(2)
+            top_st = st_agg.sort_values("share_pct", ascending=False).iloc[0] if not st_agg.empty else None
+            lead_txt = f"{top_st['state_code']} ({top_st['share_pct']:.1f}%)" if top_st is not None else "N/A"
+            summary_bar(
+                "Highest State Share",
+                lead_txt,
+                "Normalized per 100 state episodes for cross-jurisdiction comparability",
+            )
             fig_map = px.choropleth(
                 st_agg,
                 locations="state_code",
@@ -396,17 +593,12 @@ if section == "1. Mental Health Overview":
                 scope="usa",
                 color_continuous_scale=MAP_PASTEL_BLUE,
                 hover_data={"clients": ":,", "cases": ":,"},
-                labels={"share_pct": "Share (%)"},
-                title=f"Share of Episodes with {DISORDER_COLS[sel_disorder]} (%)",
+                labels={"share_pct": "Prevalence (%)"},
+                title=f"{DISORDER_COLS[sel_disorder]} Prevalence (%) by State",
             )
             st.plotly_chart(clean_map(fig_map), width="stretch", config=PLOTLY_CONFIG)
 
         with t3:
-            info_window(
-                "How to read Age & Sex Breakdown",
-                f"This chart groups people diagnosed with {DISORDER_COLS[sel_disorder]} by age bracket and sex "
-                "so you can spot whether a condition clusters in youth, young adults, or older adults.",
-            )
             f_demo = mh_demo[
                 (mh_demo["year"] >= yr_range[0])
                 & (mh_demo["year"] <= yr_range[1])
@@ -415,6 +607,17 @@ if section == "1. Mental Health Overview":
             ]
             age_order = [AGE_MAP[k] for k in sorted(k for k in AGE_MAP if k > 0)]
             demo_grp = f_demo.groupby(["age_group", "sex_label"], as_index=False)[sel_disorder].sum()
+            top_age = (
+                demo_grp.groupby("age_group", as_index=False)[sel_disorder]
+                .sum()
+                .sort_values(sel_disorder, ascending=False)
+            )
+            lead_age = f"Ages {top_age.iloc[0]['age_group']}" if not top_age.empty else "N/A"
+            summary_bar(
+                "Primary Age Concentration",
+                lead_age,
+                f"Filtered window: {yr_range[0]}-{yr_range[1]} (excludes unreported age/sex codes)",
+            )
             fig_demo = px.bar(
                 demo_grp,
                 x="age_group",
@@ -423,65 +626,54 @@ if section == "1. Mental Health Overview":
                 barmode="group",
                 color_discrete_sequence=["#8FB8ED", "#F6BD92"],
                 category_orders={"age_group": age_order},
-                labels={"age_group": "Age Bracket", sel_disorder: "Episodes", "sex_label": "Sex"},
-                title=f"{DISORDER_COLS[sel_disorder]} by Age Bracket and Sex",
+                labels={"age_group": "Age Group", sel_disorder: "Episodes", "sex_label": "Sex"},
+                title=f"{DISORDER_COLS[sel_disorder]} Distribution by Age & Sex",
             )
             st.plotly_chart(clean_chart(fig_demo), width="stretch", config=PLOTLY_CONFIG)
 
         with t4:
-            info_window(
-                "How to read Overlapping Conditions",
-                "From our separate clinical cohort of 1,722 patients, this view counts how many individuals carry "
-                "depression, schizophrenia, alcohol/drug conditions, or two or more of these together.",
+            multi_cnt = int(((hc_df["depression"] + hc_df["schizophrenia"] + hc_df["alcohol_drug"]) >= 2).sum())
+            summary_bar(
+                "Multi-Condition Rate",
+                f"{multi_cnt:,} of {len(hc_df):,} patients ({multi_cnt / len(hc_df) * 100:.1f}%)",
+                "Combined clinical train/test cohort from Silver healthcare tables",
             )
             hc_summary = pd.DataFrame({
-                "Group": ["Depression", "Schizophrenia", "Alcohol or Drug Use", "2+ Conditions Together"],
+                "Indicator": ["Depression", "Schizophrenia", "Alcohol / Drug Use", "2+ Co-occurring"],
                 "Patients": [
                     int((hc_df["depression"] == 1).sum()),
                     int((hc_df["schizophrenia"] == 1).sum()),
                     int((hc_df["alcohol_drug"] == 1).sum()),
-                    int(((hc_df["depression"] + hc_df["schizophrenia"] + hc_df["alcohol_drug"]) >= 2).sum()),
+                    multi_cnt,
                 ],
             })
             fig_hc = px.bar(
                 hc_summary,
-                x="Group",
+                x="Indicator",
                 y="Patients",
                 text_auto=True,
-                color="Group",
+                color="Indicator",
                 color_discrete_sequence=PASTELS,
-                title=f"Patient Cohort Condition Counts (Total n = {len(hc_df):,})",
+                title=f"Clinical Cohort Diagnostic Overlap (n = {len(hc_df):,})",
             )
             fig_hc.update_layout(showlegend=False)
             st.plotly_chart(clean_chart(fig_hc, 380), width="stretch", config=PLOTLY_CONFIG)
 
 # =====================================================================
-# MODULE 2: CARE & MEDICATION ACCESS
+# WORKSPACE 2: TREATMENT & UTILIZATION
 # =====================================================================
-elif section == "2. Care & Medication Access":
-    st.sidebar.caption("Section Controls")
-    svc_yr = st.sidebar.slider("Facility Years", min_yr, max_yr, (max(min_yr, 2019), max_yr))
+elif section == "Treatment & Utilization":
+    st.sidebar.caption("Filters")
+    svc_yr = st.sidebar.slider("Facility Window", min_yr, max_yr, (max(min_yr, 2019), max_yr))
     util_types = sorted(drug_state["utilization_type"].unique())
-    sel_util = st.sidebar.multiselect(
-        "Medicaid Billing Type",
-        util_types,
-        default=util_types,
-        help="FFSU = State pays pharmacies directly. MCOU = Managed care insurance plans.",
-    )
+    sel_util = st.sidebar.multiselect("Medicaid Program", util_types, default=util_types)
     quarters = sorted([int(q) for q in drug_state["quarter"].unique()])
     sel_q = st.sidebar.multiselect("2025 Quarters", quarters, default=quarters)
 
-    st.markdown('<h1 class="page-title">2. Care & Medication Access</h1>', unsafe_allow_html=True)
+    st.markdown('<h1 class="page-title">Treatment & Utilization</h1>', unsafe_allow_html=True)
     st.markdown(
-        '<div class="page-sub">Comparing where patients receive care and how Medicaid funds prescriptions across states.</div>',
+        '<div class="page-sub">Psychiatric care delivery settings paired with 2025 CMS Medicaid prescription volume and reimbursement.</div>',
         unsafe_allow_html=True,
-    )
-
-    info_window(
-        "What this module covers",
-        "Mental health support reaches people in two main ways: care facilities (like local outpatient community "
-        "programs or overnight hospital stays) and prescribed medications. Here we pair facility data with 2025 "
-        "Medicaid prescription records to see how treatment is delivered.",
     )
 
     f_svc = mh_state[(mh_state["year"] >= svc_yr[0]) & (mh_state["year"] <= svc_yr[1])]
@@ -497,26 +689,28 @@ elif section == "2. Care & Medication Access":
 
     c1, c2, c3, c4 = st.columns(4)
     with c1:
-        metric_window("Community Program Visits", f"{cmp_total:,}", "Outpatient local clinic care")
+        metric_window("Community MH Programs", f"{cmp_total:,}", "Outpatient episodes served")
     with c2:
-        metric_window("Hospital & Residential Stays", f"{inp_total:,}", "Overnight inpatient & residential")
+        metric_window("Inpatient & Residential", f"{inp_total:,}", "Hospital & RTC admissions")
     with c3:
-        metric_window("2025 Medicaid Prescriptions", f"{rx_total:,}", "Total prescriptions filled")
+        metric_window("2025 Medicaid Claims", f"{rx_total:,}", "Dispensed prescriptions")
     with c4:
-        metric_window("2025 Medicaid Reimbursed", f"${reimb_total:,.0f}", "Total medication funding")
+        metric_window("Total Reimbursed", f"${reimb_total:,.0f}", "Medicaid + non-Medicaid amount")
 
-    at1, at2, at3 = st.tabs(["Care Facility Types", "State Prescription Map", "Payment Program Split"])
+    at1, at2, at3 = st.tabs(["Care Setting Capacity", "State Prescription Volume", "Program Channel Mix"])
 
     with at1:
-        info_window(
-            "How to read Care Facility Types",
-            "Most people receive mental health care in local Community Programs while living at home, whereas "
-            "State Hospitals and Residential Centers serve smaller numbers needing round-the-clock care.",
-        )
         svc_totals = pd.DataFrame([
             {"Setting": label, "Clients": int(f_svc[col].sum())}
             for col, label in SERVICE_COLS.items()
         ]).sort_values("Clients", ascending=True)
+        all_svc = int(svc_totals["Clients"].sum())
+        cmp_share = (cmp_total / all_svc * 100) if all_svc else 0
+        summary_bar(
+            "Outpatient Share",
+            f"{cmp_share:.1f}% delivered via Community MH Programs",
+            f"Observation window: {svc_yr[0]}-{svc_yr[1]}",
+        )
         fig_svc = px.bar(
             svc_totals,
             x="Clients",
@@ -524,21 +718,23 @@ elif section == "2. Care & Medication Access":
             orientation="h",
             text_auto=",.0f",
             color_discrete_sequence=["#8FB8ED"],
-            title=f"Clients Served by Care Setting ({svc_yr[0]}-{svc_yr[1]})",
+            title=f"Client Volume by Psychiatric Facility Type ({svc_yr[0]}-{svc_yr[1]})",
         )
         st.plotly_chart(clean_chart(fig_svc, 380), width="stretch", config=PLOTLY_CONFIG)
 
     with at2:
-        info_window(
-            "How to read the State Prescription Map",
-            "Darker mint states filled more Medicaid-covered prescriptions in 2025. Hover over any state to see "
-            "total dollar reimbursement and the number of distinct medications covered.",
-        )
         valid_postal = set(US_50_DC.values())
         drug_map = f_drug[f_drug["state"].isin(valid_postal)].groupby("state", as_index=False).agg(
             prescriptions=("prescriptions", "sum"),
             total_reimbursed=("total_reimbursed", "sum"),
             unique_products=("unique_products", "max"),
+        )
+        lead_rx = drug_map.sort_values("prescriptions", ascending=False).iloc[0] if not drug_map.empty else None
+        lead_rx_txt = f"{lead_rx['state']} ({int(lead_rx['prescriptions']):,} Rx)" if lead_rx is not None else "N/A"
+        summary_bar(
+            "Top Prescribing State",
+            lead_rx_txt,
+            "Source: CMS State Drug Utilization Data (SDUD 2025)",
         )
         fig_dmap = px.choropleth(
             drug_map,
@@ -553,13 +749,17 @@ elif section == "2. Care & Medication Access":
         st.plotly_chart(clean_map(fig_dmap), width="stretch", config=PLOTLY_CONFIG)
 
     with at3:
-        info_window(
-            "How to read Payment Program Split",
-            "Medicaid pays for medications in two ways: Fee-for-Service (FFSU, where the state pays pharmacies directly) "
-            "and Managed Care (MCOU, where private health plans manage benefits on the state's behalf).",
+        q_trend = f_drug.groupby(["quarter", "utilization_type"], as_index=False).agg(
+            prescriptions=("prescriptions", "sum"),
+            total_reimbursed=("total_reimbursed", "sum"),
         )
-        q_trend = f_drug.groupby(["quarter", "utilization_type"], as_index=False)["prescriptions"].sum()
         q_trend["Quarter"] = "Q" + q_trend["quarter"].astype(str) + " 2025"
+        avg_cost = (reimb_total / rx_total) if rx_total else 0.0
+        summary_bar(
+            "Mean Reimbursement per Claim",
+            f"${avg_cost:,.2f}",
+            "FFSU: Fee-for-Service | MCOU: Managed Care Organization",
+        )
         fig_q = px.bar(
             q_trend,
             x="Quarter",
@@ -567,44 +767,34 @@ elif section == "2. Care & Medication Access":
             color="utilization_type",
             barmode="group",
             color_discrete_sequence=["#8FB8ED", "#95D5B2"],
-            labels={"prescriptions": "Prescriptions", "utilization_type": "Program"},
-            title="Quarterly Prescriptions: Fee-for-Service (FFSU) vs. Managed Care (MCOU)",
+            labels={"prescriptions": "Prescriptions", "utilization_type": "Channel"},
+            title="Quarterly Prescription Volume by Medicaid Delivery Channel",
         )
         st.plotly_chart(clean_chart(fig_q, 370), width="stretch", config=PLOTLY_CONFIG)
 
 # =====================================================================
-# MODULE 3: MEDICATION & SQL LAB
+# WORKSPACE 3: FORMULARY & SQL WORKBENCH
 # =====================================================================
-elif section == "3. Medication & SQL Lab":
-    st.sidebar.caption("Tip: Switch between the two tabs on the right to search drugs or run custom SQL.")
+elif section == "Formulary & SQL Workbench":
+    st.sidebar.caption("Workbench Mode")
+    st.sidebar.markdown("Pre-indexed formulary lookup and cached in-memory SQLite engine.")
 
-    st.markdown('<h1 class="page-title">3. Medication & SQL Lab</h1>', unsafe_allow_html=True)
+    st.markdown('<h1 class="page-title">Formulary & SQL Workbench</h1>', unsafe_allow_html=True)
     st.markdown(
-        '<div class="page-sub">Look up specific medications by state or run your own SQL queries on the summary tables.</div>',
+        '<div class="page-sub">Query 2025 state Medicaid product records, export filtered CSV extracts, or execute custom SQL against Gold tables.</div>',
         unsafe_allow_html=True,
     )
 
-    info_window(
-        "What this module covers",
-        "Use Medication Finder to look up individual drugs without writing code, or switch to the SQL Sandbox "
-        "to inspect the exact tables powering this application using standard SELECT queries.",
-    )
-
-    lt1, lt2 = st.tabs(["Medication Finder", "SQL Sandbox"])
+    lt1, lt2 = st.tabs(["Formulary Explorer", "SQL Query Console"])
 
     with lt1:
         @fragment
-        def render_med_finder():
-            info_window(
-                "How to search medications",
-                "Type part of a generic or brand drug name (for example, FLUOXETINE or SERTRALINE), narrow by state "
-                "or quarter, and export the matching table as a CSV file.",
-            )
+        def render_formulary():
             f1, f2, f3 = st.columns([2, 1, 1])
-            term = f1.text_input("Medication Name", placeholder="e.g. FLUOXETINE, SERTRALINE, TRAZODONE")
+            term = f1.text_input("Product / Generic Filter", placeholder="Search product (e.g. FLUOXETINE, SERTRALINE)")
             states_list = ["All States"] + sorted([s for s in drug_explorer["state"].unique() if s != "Unknown"])
-            st_choice = f2.selectbox("State", states_list)
-            q_choice = f3.selectbox("2025 Quarter", ["All Quarters", 1, 2, 3, 4])
+            st_choice = f2.selectbox("Jurisdiction", states_list)
+            q_choice = f3.selectbox("Quarter (2025)", ["All Quarters", 1, 2, 3, 4])
 
             mask = pd.Series(True, index=drug_explorer.index)
             if term.strip():
@@ -615,6 +805,11 @@ elif section == "3. Medication & SQL Lab":
                 mask &= drug_explorer["quarter"] == int(q_choice)
 
             sub = drug_explorer.loc[mask].drop(columns=["_search"])
+            summary_bar(
+                "Matched Formulary Groups",
+                f"{len(sub):,} records ({int(sub['prescriptions'].sum()):,} total prescriptions)",
+                "Preview capped at top 200 rows by volume for UI responsiveness",
+            )
 
             top10 = (
                 sub.groupby("product_name", as_index=False)["prescriptions"]
@@ -630,32 +825,30 @@ elif section == "3. Medication & SQL Lab":
                     orientation="h",
                     color_discrete_sequence=["#C3B1E1"],
                     labels={"product_name": "", "prescriptions": "Prescriptions"},
-                    title="Top 10 Matching Medications",
+                    title="Top 10 Products by Dispensed Claims",
                 )
-                st.plotly_chart(clean_chart(fig_top, 330), width="stretch", config=PLOTLY_CONFIG)
+                st.plotly_chart(clean_chart(fig_top, 320), width="stretch", config=PLOTLY_CONFIG)
 
-            st.caption(f"Showing top 200 of {len(sub):,} matching summary rows")
             st.dataframe(sub.head(200), width="stretch")
-
             st.download_button(
-                "Download Matching Rows (CSV)",
+                "Export Filtered Extract (CSV)",
                 data=sub.head(2000).to_csv(index=False).encode("utf-8"),
-                file_name="rehabix_medications.csv",
+                file_name="rehabix_formulary_extract.csv",
                 mime="text/csv",
             )
 
-        render_med_finder()
+        render_formulary()
 
     with lt2:
         @fragment
-        def render_sql_lab():
-            info_window(
-                "How the SQL Sandbox works",
-                "Pick one of the starter examples below or write your own SELECT statement. Available tables: "
-                "mh_yearly_state, mh_demographics, drug_state_quarter, drug_explorer, and healthcare_patients.",
+        def render_sql_console():
+            summary_bar(
+                "Registered Gold Tables",
+                "mh_yearly_state, mh_demographics, drug_state_quarter, drug_explorer, healthcare_patients",
+                "Read-only SQLite engine (SELECT / CTE queries)",
             )
             presets = {
-                "Top 10 states by 2025 Medicaid prescriptions": (
+                "Top 10 states by 2025 Medicaid Rx & spend": (
                     "SELECT state, SUM(prescriptions) AS total_prescriptions,\n"
                     "       ROUND(SUM(total_reimbursed), 2) AS total_usd\n"
                     "FROM drug_state_quarter\n"
@@ -664,7 +857,7 @@ elif section == "3. Medication & SQL Lab":
                     "ORDER BY total_prescriptions DESC\n"
                     "LIMIT 10;"
                 ),
-                "Yearly depression vs. anxiety episodes (2013-2023)": (
+                "Annual depression vs. anxiety trajectory (2013-2023)": (
                     "SELECT year, SUM(clients) AS total_episodes,\n"
                     "       SUM(depress) AS depression_cases,\n"
                     "       SUM(anxiety) AS anxiety_cases\n"
@@ -673,7 +866,7 @@ elif section == "3. Medication & SQL Lab":
                     "GROUP BY year\n"
                     "ORDER BY year;"
                 ),
-                "Clinical patient cohort overlap summary": (
+                "Clinical patient cohort comorbidity breakdown": (
                     "SELECT split, COUNT(*) AS patients,\n"
                     "       SUM(depression) AS depression,\n"
                     "       SUM(schizophrenia) AS schizophrenia,\n"
@@ -682,41 +875,34 @@ elif section == "3. Medication & SQL Lab":
                     "GROUP BY split;"
                 ),
             }
-            chosen = st.selectbox("Starter Example", list(presets.keys()))
-            query_text = st.text_area("SQL Query (read-only SELECT)", value=presets[chosen], height=135)
+            chosen = st.selectbox("Query Template", list(presets.keys()))
+            query_text = st.text_area("SQL Statement", value=presets[chosen], height=135)
 
-            if st.button("Run Query"):
+            if st.button("Execute SQL"):
                 cleaned = query_text.strip().lstrip("(").upper()
                 if not (cleaned.startswith("SELECT") or cleaned.startswith("WITH")):
-                    st.error("Only read-only SELECT or WITH queries are allowed.")
+                    st.error("Only read-only SELECT or WITH statements are permitted.")
                 else:
                     try:
                         conn = get_cached_sqlite()
                         res = pd.read_sql_query(query_text, conn)
                         st.dataframe(res.head(500), width="stretch")
                     except Exception as err:
-                        st.error(f"Query Error: {err}")
+                        st.error(f"SQL Execution Error: {err}")
 
-        render_sql_lab()
+        render_sql_console()
 
 # =====================================================================
-# MODULE 4: DATA QUALITY & PRIVACY
+# WORKSPACE 4: DATA GOVERNANCE
 # =====================================================================
-elif section == "4. Data Quality & Privacy":
-    st.sidebar.caption("Section Controls")
-    sel_tbl = st.sidebar.selectbox("Table to Inspect", dq_columns["table_name"].unique())
+elif section == "Data Governance":
+    st.sidebar.caption("Audit Scope")
+    sel_tbl = st.sidebar.selectbox("Silver Delta Table", dq_columns["table_name"].unique())
 
-    st.markdown('<h1 class="page-title">4. Data Quality & Privacy</h1>', unsafe_allow_html=True)
+    st.markdown('<h1 class="page-title">Data Governance</h1>', unsafe_allow_html=True)
     st.markdown(
-        '<div class="page-sub">Checking completeness, duplicates, and patient privacy rules across our Azure datasets.</div>',
+        '<div class="page-sub">Schema inventory, completeness profiling, key uniqueness, and CMS/HIPAA suppression telemetry across Silver tables.</div>',
         unsafe_allow_html=True,
-    )
-
-    info_window(
-        "What this module covers",
-        "Before trusting any healthcare chart, you need to know how clean the underlying data is and what was "
-        "hidden to protect patient identities. This section audits all 69.2 million records stored in our Azure "
-        "Silver layer.",
     )
 
     total_rows = int(dq_tables["row_count"].sum())
@@ -730,39 +916,39 @@ elif section == "4. Data Quality & Privacy":
 
     d1, d2, d3, d4 = st.columns(4)
     with d1:
-        metric_window("Verified Silver Rows", f"{total_rows:,}", "Across 4 cleaned Delta tables")
+        metric_window("Silver Layer Volume", f"{total_rows:,}", "4 validated Delta Lake tables")
     with d2:
-        metric_window("Azure Storage Size", f"{total_mb:,.2f} MB", "Compressed Delta Parquet")
+        metric_window("Storage Footprint", f"{total_mb:,.2f} MB", "ADLS Gen2 Delta Parquet")
     with d3:
-        metric_window("Duplicate Keys Found", f"{total_dups:,}", "Checked on primary key columns")
+        metric_window("Duplicate Keys", f"{total_dups:,}", "Composite primary-key check")
     with d4:
-        metric_window("Privacy-Masked Drug Rows", f"{supp_pct:.1f}%", "Low counts hidden for HIPAA privacy")
+        metric_window("CMS Suppressed Cells", f"{supp_pct:.1f}%", "Low-volume HIPAA masking rate")
 
-    dt1, dt2 = st.tabs(["Missing Values by Column", "Table Inventory & Privacy Rules"])
+    dt1, dt2 = st.tabs(["Column Completeness", "Silver Table Registry"])
 
     with dt1:
-        info_window(
-            "Why some columns have missing (-9) values",
-            f"In public health surveys, clinics record '-9' when a patient declines to answer or a field is not "
-            f"collected. Below is the missing/unreported rate for every column in {sel_tbl}.",
-        )
         tbl_cols = dq_columns[dq_columns["table_name"] == sel_tbl].sort_values("missing_pct", ascending=False)
+        complete_cols = int((tbl_cols["missing_pct"] == 0).sum())
+        summary_bar(
+            "Completeness Audit",
+            f"{complete_cols} of {len(tbl_cols)} columns at 100% completeness in {sel_tbl}",
+            "Includes NULLs and SAMHSA '-9' unreported attribute codes",
+        )
         fig_dq = px.bar(
             tbl_cols,
             x="column_name",
             y="missing_pct",
             text_auto=".1f",
             color_discrete_sequence=["#F6BD92"],
-            labels={"column_name": "Column Name", "missing_pct": "Missing or Coded -9 (%)"},
-            title=f"Missing / Unreported Percentage per Column ({sel_tbl})",
+            labels={"column_name": "Column", "missing_pct": "Missing / Coded -9 (%)"},
+            title=f"Null & Unreported (-9) Rate by Column: {sel_tbl}",
         )
         st.plotly_chart(clean_chart(fig_dq, 370), width="stretch", config=PLOTLY_CONFIG)
 
     with dt2:
-        info_window(
-            "How patient privacy suppression works",
-            "Federal Medicaid rules hide prescription counts whenever a drug was filled very few times in a state "
-            "(suppression_used = True) so nobody can identify an individual patient in a small town. Rather than "
-            "guessing fake numbers, our pipeline keeps those suppressed counts at zero and tracks the suppression rate.",
+        summary_bar(
+            "Privacy & Suppression Compliance",
+            "CMS SDUD cells with suppression_used = True are preserved as zero volume without synthetic imputation",
+            "Storage Account: dlmentalhealth2026fc (France Central)",
         )
         st.dataframe(dq_tables, width="stretch")
